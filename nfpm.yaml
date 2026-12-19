@@ -1,0 +1,18 @@
+name: cpu-power
+arch: all
+version: ${VERSION}
+maintainer: yeonwoo <you@example.com>
+description: CPU package power limit control (Intel RAPL)
+depends:
+  - bash
+contents:
+  - src: ./cpu-power
+    dst: /usr/sbin/cpu-power
+    file_info:
+      mode: 0755
+  - src: ./cpu-power-limit.service
+    dst: /usr/lib/systemd/system/cpu-power-limit.service
+scripts:
+  postinstall: ./postinstall.sh
+rpm:
+  arch: noarch

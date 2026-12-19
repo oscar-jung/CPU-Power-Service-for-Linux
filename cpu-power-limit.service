@@ -1,0 +1,11 @@
+[Unit]
+Description=CPU package power limit
+ConditionPathExists=/etc/default/cpu-power-limit
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/cpu-power boot
+
+[Install]
+WantedBy=multi-user.target

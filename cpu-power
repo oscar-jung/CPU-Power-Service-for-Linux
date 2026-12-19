@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+CONF=/etc/default/cpu-power-limit
+ZONES=()
+for z in /sys/class/powercap/intel-rapl:[0-9]; do
+  if [[ -r $z/name && $(<"$z/name") == package-* ]]; then ZONES+=("$z"); fi
+done
+if (( ${#ZONES[@]} == 0 )); then echo "RAPL package 영역이 없습니다" >&2; exit 1; fi
+
+apply() {
+  if ! [[ $1 =~ ^[1-9][0-9]{0,3}$ ]] || (( $1 < 40 || $1 > 125 )); then
+    echo "40~125 사이의 와트 값을 넣으세요" >&2; exit 1
+  fi
+  for z in "${ZONES[@]}"; do
+    echo $(( $1 * 1000000 )) > "$z/constraint_0_power_limit_uw"
+    echo $(( $1 * 1000000 )) > "$z/constraint_1_power_limit_uw"
+  done
+}
+
+status() {
+  local i z e t0 t1 d before=()
+  for z in "${ZONES[@]}"; do before+=("$(<"$z/energy_uj")"); done
+  t0=$(date +%s%6N); sleep 1; t1=$(date +%s%6N)
+  for i in "${!ZONES[@]}"; do
+    z=${ZONES[$i]}; e=$(<"$z/energy_uj"); d=$(( e - before[i] ))
+    if (( d < 0 )); then d=$(( d + $(<"$z/max_energy_range_uj") )); fi
+    echo "$(<"$z/name"): 현재 $(( d / (t1 - t0) ))W / 제한 $(( $(<"$z/constraint_0_power_limit_uw") / 1000000 ))W"
+  done
+}
+
+case "${1:-status}" in
+  status) status ;;
+  set)    apply "${2:-}"; status ;;
+  save)   apply "${2:-}"; echo "WATTS=$2" > "$CONF"; status ;;
+  boot)   . "$CONF"; apply "$WATTS" ;;
+  *)      echo "사용법: cpu-power [status | set W | save W]" >&2; exit 1 ;;
+esac
